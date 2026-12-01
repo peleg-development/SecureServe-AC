@@ -1,19 +1,15 @@
-### Fiveguard
+### CaesarGuard — Premium FiveM Anti-Cheat
 
-[Fiveguard.net](https://fiveguard.net/) is best paid FiveM Anticheat providing unique features such as Anti Aimbot, Objects-AI detection, Cheats-AI detection, Safe-Events and many more. This product is developed to eliminate cheats and at the same time provide smooth gaming experience!
+[CaesarGuard](https://caesarguard.com/) is a next-generation FiveM anti-cheat designed to protect your server against modern cheats, executors, and exploits. Featuring advanced detection technology, powerful server-side protection, and a comprehensive web dashboard, CaesarGuard delivers reliable security without compromising performance.
 
-<p align='center'>
-  For an enhanced <b>paid anticheat</b>, visit <a href="https://store.fiveguard.ac">https://store.fiveguard.ac</a>.
-</p>
-<p align='center'>
-  We are able to provide this <strong>free product</strong> thanks to the support of <a href="https://fiveguard.net">https://fiveguard.net</a>.
-</p>
-<p align='center'>
-  <strong>Fiveguard</strong> - Elevating your FiveM server security.
-</p>
+SecureServe-AC provides free, open-source protection. For more comprehensive security, advanced detections, continuous updates, and dedicated support, we recommend **CaesarGuard**.
 
-<b>SecureServe-AC is only free version containing basic checks if you want FULL PROTECTION you need to purchase this <a href="https://fiveguard.net/" rel="dofollow">FiveM Anticheat</a>
+**CaesarGuard — Built for communities that take security seriously.**
 
+- **Website:** [caesarguard.com](https://caesarguard.com/)
+- **Discord:** [Join our community](https://discord.gg/HBcc4bRtrx)
+
+Looking for more than basic protection? Upgrade to [CaesarGuard — Premium FiveM Anti-Cheat](https://caesarguard.com/).
 ## 🚀 **Getting Started**
 
 ### Step-by-Step Installation
