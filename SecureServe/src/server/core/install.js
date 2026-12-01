@@ -1,6 +1,6 @@
 /**
  * SecureServe installation module
- * Handles key generation, resource discovery, and manifest modification
+ * Handles resource discovery and manifest modification
  * @module install
  * @author SecureServe Development Team
  */
@@ -12,15 +12,6 @@ const path = require('path');
 const CURRENT_RESOURCE_NAME = GetCurrentResourceName();
 const RESOURCES_PATH = GetResourcePath(CURRENT_RESOURCE_NAME);
 const PARENT_PATH = path.dirname(RESOURCES_PATH);
-const DEFAULT_KEY_PATTERNS = [
-    "dont-touch-this-will-auto-update-next-restart", 
-    "Please Change this", 
-    "default", 
-    "please-change"
-];
-const MIN_KEY_LENGTH = 10;
-const MAX_RETRIES = 60;
-const SERVER_RESTART_DELAY = 500;
 
 /**
  * Logger utility to standardize console output
@@ -52,22 +43,10 @@ const Logger = {
     error: (message) => console.error(`[ERROR] ${message}`),
     
     /**
-     * Log a critical error message
-     * @param {string} message - The message to log
-     */
-    critical: (message) => console.error(`[CRITICAL] ${message}`),
-    
-    /**
      * Log a debug message
      * @param {string} message - The message to log
      */
-    debug: (message) => console.log(`[DEBUG] ${message}`),
-    
-    /**
-     * Log a restart notice
-     * @param {string} message - The message to log
-     */
-    restart: (message) => console.log(`[RESTART] ${message}`)
+    debug: (message) => console.log(`[DEBUG] ${message}`)
 };
 
 /**
@@ -206,13 +185,11 @@ function hasNewSecureServe(manifestContent) {
     return manifestContent.includes(`shared_script "@${CURRENT_RESOURCE_NAME}/src/module/module.lua"`);
 }
 
-/**
- * Check if manifest has key file reference
- * @param {string} manifestContent - Content of manifest file
- * @return {boolean} Whether it has the key file reference
- */
-function hasKeyFile(manifestContent) {
-    return manifestContent.includes(`file "@${CURRENT_RESOURCE_NAME}/secureserve.key"`);
+function removeLegacyKeyFile(manifestContent) {
+    const resourceName = CURRENT_RESOURCE_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Match the standalone file directive written by previous SecureServe installers.
+    const entry = new RegExp(`^[ \\t]*file[ \\t]+(["'])@${resourceName}/secureserve\\.key\\1[ \\t]*(?:\\r?\\n|$)`, 'gm');
+    return manifestContent.replace(entry, '');
 }
 
 /**
@@ -226,14 +203,13 @@ function addSecureServe(manifestContent) {
         return manifestContent;
     }
     
-    if (hasNewSecureServe(manifestContent) && hasKeyFile(manifestContent)) {
+    manifestContent = removeLegacyKeyFile(manifestContent);
+    manifestContent = manifestContent.replace(`shared_script "@${CURRENT_RESOURCE_NAME}/module.lua"`, '');
+
+    if (hasNewSecureServe(manifestContent)) {
         return manifestContent;
     }
-    
-    if (hasOldSecureServe(manifestContent)) {
-        manifestContent = manifestContent.replace(`shared_script "@${CURRENT_RESOURCE_NAME}/module.lua"`, '');
-    }
-    
+
     let insertPosition = 0;
     
     if (manifestContent.includes('fx_version')) {
@@ -252,18 +228,7 @@ function addSecureServe(manifestContent) {
         }
     }
     
-    let insertion = '';
-    
-    if (!hasNewSecureServe(manifestContent)) {
-        insertion += `\nshared_script "@${CURRENT_RESOURCE_NAME}/src/module/module.lua"\n`;
-    }
-    
-    if (!hasKeyFile(manifestContent)) {
-        insertion += `\nfile "@${CURRENT_RESOURCE_NAME}/secureserve.key"`;
-    }
-    
-    insertion += '\n';
-    
+    const insertion = `\nshared_script "@${CURRENT_RESOURCE_NAME}/src/module/module.lua"\n\n`;
     return manifestContent.slice(0, insertPosition) + insertion + manifestContent.slice(insertPosition);
 }
 
@@ -275,232 +240,10 @@ function addSecureServe(manifestContent) {
 function removeSecureServe(manifestContent) {
     manifestContent = manifestContent.replace(`shared_script "@${CURRENT_RESOURCE_NAME}/module.lua"`, '');
     manifestContent = manifestContent.replace(`shared_script "@${CURRENT_RESOURCE_NAME}/src/module/module.lua"`, '');
-    manifestContent = manifestContent.replace(``, '');
-    manifestContent = manifestContent.replace(`file "@${CURRENT_RESOURCE_NAME}/secureserve.key"`, '');
-    
     // Clean up excess newlines
     manifestContent = manifestContent.replace(/\n\s*\n\s*\n/g, '\n\n');
     
     return manifestContent;
-}
-
-/**
- * Update SecureServe references in manifest content
- * @param {string} manifestContent - Content of manifest file
- * @return {string} Updated manifest content
- */
-function updateSecureServe(manifestContent) {
-    if (hasNewSecureServe(manifestContent) || !hasOldSecureServe(manifestContent)) {
-        return manifestContent;
-    }
-    
-    manifestContent = manifestContent.replace(`shared_script "@${CURRENT_RESOURCE_NAME}/module.lua"`, '');
-    
-    let insertPosition = 0;
-    
-    if (manifestContent.includes('fx_version')) {
-        const fxVersionPos = manifestContent.indexOf('fx_version');
-        const lineEnd = manifestContent.indexOf('\n', fxVersionPos);
-        insertPosition = lineEnd + 1;
-    } else {
-        const scriptPos = Math.min(
-            manifestContent.indexOf('client_script'),
-            manifestContent.indexOf('server_script'),
-            manifestContent.indexOf('shared_script')
-        ).filter(pos => pos !== -1);
-        
-        if (scriptPos.length > 0) {
-            insertPosition = scriptPos[0];
-        }
-    }
-    
-    const insertion = `
-shared_script "@${CURRENT_RESOURCE_NAME}/src/module/module.lua"
-
-`;
-    
-    return manifestContent.slice(0, insertPosition) + insertion + manifestContent.slice(insertPosition);
-}
-
-/**
- * Generate a cryptographically secure random key
- * @param {number} [length] - Optional key length (defaults to a random length between 24-32)
- * @return {string} A secure random key
- */
-function generateSecureKey(length) {
-    const charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+[{]}|;:,<.>/?";
-    let result = "";
-    const randomLength = Math.floor(Math.random() * 9) + 24; 
-    const finalLength = length || randomLength;
-    
-    try {
-        const crypto = require('crypto');
-        for (let i = 0; i < finalLength; i++) {
-            const randomValue = crypto.randomBytes(1)[0] % charset.length;
-            result += charset[randomValue];
-        }
-    } catch (e) {
-        for (let i = 0; i < finalLength; i++) {
-            const randomIndex = Math.floor(Math.random() * charset.length);
-            result += charset[randomIndex];
-        }
-    }
-    
-    return result;
-}
-
-/**
- * Check and fix default key if needed
- * @return {boolean} Whether a key was created or fixed
- */
-function checkAndFixDefaultKey() {
-    const keyPath = path.join(RESOURCES_PATH, 'secureserve.key');
-    
-    try {
-        if (fs.existsSync(keyPath)) {
-            let keyData = fs.readFileSync(keyPath, 'utf8');
-            
-            let isDefaultKey = false;
-            
-            Logger.debug(`Checking key file content (${keyData.length} chars)...`);
-            
-            for (const pattern of DEFAULT_KEY_PATTERNS) {
-                if (keyData.toLowerCase().includes(pattern.toLowerCase())) {
-                    Logger.debug(`Default key pattern detected: "${pattern}"`);
-                    isDefaultKey = true;
-                    break;
-                }
-            }
-            
-            if (!isDefaultKey && (keyData.trim() === "" || keyData.trim().length < MIN_KEY_LENGTH)) {
-                Logger.debug(`Key is empty or too short (${keyData.trim().length} chars)`);
-                isDefaultKey = true;
-            }
-            
-            if (isDefaultKey) {
-                Logger.critical(`Regenerating secureserve.key file due to default key...`);
-                
-                const newKey = generateSecureKey();
-                
-                try {
-                    fs.unlinkSync(keyPath);
-                    Logger.debug(`Removed existing key file`);
-                } catch (deleteError) {
-                    Logger.debug(`Could not delete existing key file: ${deleteError.message}`);
-                }
-                
-                fs.writeFileSync(keyPath, newKey, 'utf8');
-                
-                const verifyKey = fs.readFileSync(keyPath, 'utf8').trim();
-                if (verifyKey === newKey) {
-                    Logger.success(`Generated and saved new secure key successfully.`);
-                    Logger.info(`New key will be used by all SecureServe components.`);
-                    Logger.restart(`The server will now restart to apply the new key.`);
-                    setTimeout(() => {
-                        process.exit(0);
-                    }, SERVER_RESTART_DELAY);
-                    return true;
-                } else {
-                    Logger.error(`Key verification failed - file content doesn't match!`);
-                    return false;
-                }
-            } else {
-                Logger.info(`Existing key is not a default key, keeping it.`);
-            }
-            
-            return true; 
-        } else {
-            const newKey = generateSecureKey();
-            fs.writeFileSync(keyPath, newKey, 'utf8');
-            Logger.success(`Created new secureserve.key file with secure random key.`);
-            Logger.restart(`The server will now restart to apply the new key.`);
-            setTimeout(() => {
-                process.exit(0); 
-            }, SERVER_RESTART_DELAY);
-            return true;
-        }
-    } catch (error) {
-        Logger.error(`Failed to check/fix default key: ${error.message}`);
-        return false;
-    }
-}
-
-/**
- * Ensure secureserve.key exists with a secure random key
- * @param {boolean} [forceNew=false] - Whether to force create a new key regardless of existing content
- * @return {boolean} Whether the key was created or already existed
- */
-function ensureKeyFileExists(forceNew = false) {
-    const keyPath = path.join(RESOURCES_PATH, 'secureserve.key');
-    
-    try {
-        if (forceNew) {
-            const newKey = generateSecureKey();
-            fs.writeFileSync(keyPath, newKey, 'utf8');
-            Logger.success(`Created new secureserve.key with secure random key: ${keyPath}`);
-            Logger.restart(`The server will now restart to apply the new key.`);
-            setTimeout(() => {
-                process.exit(0);
-            }, SERVER_RESTART_DELAY);
-            return true;
-        }
-        
-        if (fs.existsSync(keyPath)) {
-            let existingKey = fs.readFileSync(keyPath, 'utf8');
-            
-            let isDefaultKey = false;
-            
-            for (const pattern of DEFAULT_KEY_PATTERNS) {
-                if (existingKey.toLowerCase().includes(pattern.toLowerCase())) {
-                    isDefaultKey = true;
-                    break;
-                }
-            }
-            
-            if (!isDefaultKey && (existingKey.trim() === "" || existingKey.trim().length < MIN_KEY_LENGTH)) {
-                isDefaultKey = true;
-            }
-            
-            if (!isDefaultKey) {
-                Logger.info(`secureserve.key exists with custom key: ${keyPath}`);
-                return true;
-            }
-            
-            Logger.critical(`Default/invalid key detected in secureserve.key. Generating new secure key...`);
-            const newKey = generateSecureKey();
-            fs.writeFileSync(keyPath, newKey, 'utf8');
-            Logger.success(`Updated secureserve.key with new secure random key: ${keyPath}`);
-            
-            try {
-                const checkKey = fs.readFileSync(keyPath, 'utf8').trim();
-                if (checkKey === newKey) {
-                    Logger.success(`New key successfully written to file.`);
-                    Logger.restart(`The server will now restart to apply the new key.`);
-                    setTimeout(() => {
-                        process.exit(0); 
-                    }, SERVER_RESTART_DELAY);
-                } else {
-                    Logger.error(`Key verification failed! File content doesn't match generated key.`);
-                }
-            } catch (verifyError) {
-                Logger.error(`Could not verify key was written: ${verifyError.message}`);
-            }
-            
-            return true;
-        } else {
-            const newKey = generateSecureKey();
-            fs.writeFileSync(keyPath, newKey, 'utf8');
-            Logger.success(`Created new secureserve.key file with secure random key: ${keyPath}`);
-            Logger.restart(`The server will now restart to apply the new key.`);
-            setTimeout(() => {
-                process.exit(0);
-            }, SERVER_RESTART_DELAY);
-            return true;
-        }
-    } catch (error) {
-        Logger.critical(`Managing key file: ${error.message}`);
-        return false;
-    }
 }
 
 /**
@@ -648,11 +391,6 @@ function ensureSecureServeStartsFirst() {
 function installSecureServe() {
     Logger.info(`Starting ${CURRENT_RESOURCE_NAME} installation...`);
     
-    if (!ensureKeyFileExists()) {
-        Logger.critical(`Failed to ensure secureserve.key exists. Installation may be incomplete.`);
-        Logger.critical(`Try running the 'securenewkey' command to manually generate a new key.`);
-    }
-    
     const resources = findAllResources();
     Logger.info(`Found ${resources.length} resources to process.`);
     
@@ -670,14 +408,12 @@ function installSecureServe() {
             continue;
         }
         
-        if (hasNewSecureServe(content) && hasKeyFile(content)) {
-            // Logger.debug(`${resource.name} already has ${CURRENT_RESOURCE_NAME} protection.`);
+        const updatedContent = addSecureServe(content);
+        if (updatedContent === content) {
             successCount++;
             continue;
         }
-        
-        const updatedContent = addSecureServe(content);
-        
+
         if (writeManifestFile(manifestPath, updatedContent)) {
             Logger.success(`Added ${CURRENT_RESOURCE_NAME} to ${resource.name}`);
             successCount++;
@@ -716,14 +452,14 @@ function uninstallSecureServe() {
             continue;
         }
         
-        if (!hasOldSecureServe(content) && !hasNewSecureServe(content) && !hasKeyFile(content)) {
-            // Logger.debug(`${resource.name} doesn't have ${CURRENT_RESOURCE_NAME} protection.`);
+        const withoutKey = removeLegacyKeyFile(content);
+        if (!hasOldSecureServe(content) && !hasNewSecureServe(content) && withoutKey === content) {
             successCount++;
             continue;
         }
-        
-        const updatedContent = removeSecureServe(content);
-        
+
+        const updatedContent = removeSecureServe(withoutKey);
+
         if (writeManifestFile(manifestPath, updatedContent)) {
             // Logger.success(`Removed ${CURRENT_RESOURCE_NAME} from ${resource.name}`);
             successCount++;
@@ -743,8 +479,6 @@ function uninstallSecureServe() {
 function updateSecureServe() {
     Logger.info(`Starting ${CURRENT_RESOURCE_NAME} update...`);
     
-    ensureKeyFileExists();
-    
     const resources = findAllResources();
     Logger.info(`Found ${resources.length} resources to process.`);
     
@@ -763,14 +497,12 @@ function updateSecureServe() {
             continue;
         }
         
-        if (hasNewSecureServe(content) && hasKeyFile(content)) {
-            // Logger.debug(`${resource.name} already has updated ${CURRENT_RESOURCE_NAME} protection.`);
+        const updatedContent = addSecureServe(content);
+        if (updatedContent === content) {
             alreadyUpdatedCount++;
             continue;
         }
-        
-        const updatedContent = addSecureServe(content);
-        
+
         if (writeManifestFile(manifestPath, updatedContent)) {
             Logger.success(`Updated ${CURRENT_RESOURCE_NAME} in ${resource.name}`);
             updatedCount++;
@@ -783,76 +515,6 @@ function updateSecureServe() {
     ensureSecureServeStartsFirst();
     
     Logger.info(`${CURRENT_RESOURCE_NAME} update complete. Updated: ${updatedCount}, Already updated: ${alreadyUpdatedCount}, Failed: ${failCount}`);
-}
-
-/**
- * Get the encryption key from secureserve.key
- * @return {string} The encryption key to use
- */
-function getEncryptionKey() {
-    try {
-        const keyFile = LoadResourceFile("SecureServe", "secureserve.key");
-        
-        if (!keyFile || keyFile === "") {
-            Logger.warning("SecureServe key not found, using temporary key");
-            return "temp_key_" + GetCurrentResourceName();
-        }
-        
-        if (keyFile === "Please Change this if u wont the ac just wont start until u do this delete this message and instead write a random combination of letters like a random password without any spaces" || 
-            keyFile === "dont-touch-this-will-auto-update-next-restart") {
-            
-            Logger.critical("Default SecureServe key detected. Running ensureKeyFileExists() to create a new one.");
-            checkAndFixDefaultKey();
-            
-            const updatedKey = LoadResourceFile("SecureServe", "secureserve.key");
-            if (updatedKey && updatedKey !== keyFile) {
-                Logger.success("Now using the new secure key");
-                return updatedKey.trim();
-            } else {
-                Logger.error("Could not update the key. Using a temporary key.");
-                return generateSecureKey();
-            }
-        }
-        
-        return keyFile.trim();
-    } catch (error) {
-        Logger.error(`Failed to load SecureServe encryption key: ${error.message}`);
-        return "c4a2ec5dc103a3f730460948f2e3c01df39ea4212bc2c82f"; 
-    }
-}
-
-/**
- * Encrypt or decrypt a string using XOR with the encryption key
- * @param {string|number} input - The input string or number to encrypt
- * @return {string} - The encrypted string
- */
-function encryptDecrypt(input) {
-    const output = [];
-    const inputStr = String(input);
-    for (let i = 0; i < inputStr.length; i++) {
-        const char = inputStr.charCodeAt(i);
-        const keyChar = enc_key.charCodeAt(i % enc_key.length);
-        const encryptedChar = (char + keyChar) % 256;
-        output.push(String.fromCharCode(encryptedChar));
-    }
-    return output.join('');
-}
-
-/**
- * Decrypt a string using XOR with the encryption key
- * @param {string} input - The encrypted string to decrypt
- * @return {string} - The decrypted string
- */
-function decrypt(input) {
-    const output = [];
-    const inputStr = String(input);
-    for (let i = 0; i < inputStr.length; i++) {
-        const char = inputStr.charCodeAt(i);
-        const keyChar = enc_key.charCodeAt(i % enc_key.length);
-        const decryptedChar = (char - keyChar) % 256;
-        output.push(String.fromCharCode(decryptedChar));
-    }
-    return output.join('');
 }
 
 RegisterCommand('secureinstall', (source, args, raw) => {
@@ -882,26 +544,7 @@ RegisterCommand('secureupdate', (source, args, raw) => {
     updateSecureServe();
 }, true);
 
-RegisterCommand('securenewkey', (source, args, raw) => {
-    if (source !== 0) {
-        Logger.warning('This command can only be run from the server console');
-        return;
-    }
-    
-    Logger.info('Forcing regeneration of secureserve.key...');
-    const success = ensureKeyFileExists(true);
-    if (success) {
-        Logger.success('Generated new SecureServe encryption key. The server will restart to apply changes.');
-    } else {
-        Logger.error('Failed to generate new key. Check permissions and try again.');
-    }
-}, true);
-
 Logger.info(`${CURRENT_RESOURCE_NAME} install script loaded.`);
-
-const enc_key = getEncryptionKey();
-let key_loaded = false;
-let retry_count = 0;
 
 /**
  * Run installation after server has fully started
@@ -910,8 +553,6 @@ on('onServerResourceStart', (resourceName) => {
     if (resourceName === CURRENT_RESOURCE_NAME) {
         setTimeout(() => {
             Logger.info(`${CURRENT_RESOURCE_NAME} install script starting...`);
-
-            checkAndFixDefaultKey();
 
             try {
                 const configPath = path.join(RESOURCES_PATH, 'config.lua');
@@ -928,14 +569,6 @@ on('onServerResourceStart', (resourceName) => {
                 } catch (e) {
                     Logger.error(`Error reading config: ${e.message}`);
                     moduleEnabled = true;
-                }
-
-                if (!fs.existsSync(path.join(RESOURCES_PATH, 'secureserve.key'))) {
-                    const keySuccess = ensureKeyFileExists();
-                    if (!keySuccess) {
-                        Logger.critical(`Could not create or verify secureserve.key`);
-                        Logger.critical(`Check file permissions and server configuration`);
-                    }
                 }
 
                 Logger.info(`ModuleEnabled setting: ${moduleEnabled}`);

@@ -2,7 +2,6 @@ fx_version "cerulean"
 
 shared_script "@SecureServe/src/module/module.lua"
 
-file "@SecureServe/secureserve.key"
 game "gta5"
 
 version "1.1.0"

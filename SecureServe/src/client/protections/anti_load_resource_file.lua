@@ -4,7 +4,7 @@ local Cache = require("client/core/cache")
 
 ---@class AntiLoadResourceFileModule
 local AntiLoadResourceFile = {}
-local loaded_keys = {}
+local loadedModules = {}
 local pendingResourceChecks = {}
 local playerLoaded = false
 
@@ -16,13 +16,13 @@ function AntiLoadResourceFile.initialize()
     end)
 
     AddEventHandler("onResourceStop", function(resourceName)
-        loaded_keys[resourceName] = nil
+        loadedModules[resourceName] = nil
     end)
 
     RegisterNetEvent("SecureServe:Client_Callbacks:Protections:GetResourceStatus", function(stopped, started, restarted)
         if not playerLoaded or stopped or started or restarted then
             for resourceName, _ in pairs(pendingResourceChecks) do
-                loaded_keys[resourceName] = true
+                loadedModules[resourceName] = true
             end
             pendingResourceChecks = {}
             return
@@ -31,22 +31,22 @@ function AntiLoadResourceFile.initialize()
         Citizen.SetTimeout(5000, function()
             if playerLoaded then
                 for resourceName, _ in pairs(pendingResourceChecks) do
-                    if loaded_keys[resourceName] then
+                    if loadedModules[resourceName] then
                         ProtectionHelper.punish('Anti Load Resource File',
-                            "Resource " .. resourceName .. " attempted to load key multiple times without restart")
+                            "Resource " .. resourceName .. " loaded the SecureServe module multiple times without restart")
                     end
-                    loaded_keys[resourceName] = true
+                    loadedModules[resourceName] = true
                 end
             else
                 for resourceName, _ in pairs(pendingResourceChecks) do
-                    loaded_keys[resourceName] = true
+                    loadedModules[resourceName] = true
                 end
             end
             pendingResourceChecks = {}
         end)
     end)
 
-    RegisterNetEvent("SecureServe:Client:LoadedKey", function(resourceName)
+    AddEventHandler("SecureServe:Client:ModuleLoaded", function(resourceName)
         pendingResourceChecks[resourceName] = true
         TriggerServerEvent("SecureServe:Server_Callbacks:Protections:GetResourceStatus")
     end)

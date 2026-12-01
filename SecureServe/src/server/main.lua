@@ -157,7 +157,6 @@ local function registerServerCommands()
         print("secureban <player_id/name> <reason> [duration] - Ban a player")
         print("secureunban <identifier> - Unban a player by identifier")
         print("securebanlist [count] - Show recent bans (default: 10)")
-        print("securewhitelist event <event_name> - Add event to whitelist")
         print("securewhitelist resource <resource_name> - Add resource to whitelist")
         print("securedebug <on/off> - Enable/disable debug mode")
         print("securedevmode <on/off> - Enable/disable developer mode")
@@ -171,33 +170,18 @@ local function registerServerCommands()
             return
         end
 
-        if #args < 2 then
-            print("Usage: securewhitelist <type> <n>")
-            print("Types: event, resource")
+        if args[1] ~= "resource" or not args[2] then
+            print("Usage: securewhitelist resource <resource_name>")
             return
         end
 
-        local type = args[1]
         local name = args[2]
-
-        if type == "event" then
-            local success = config_manager.whitelist_event(name)
-            if success then
-                print("Added event to whitelist: " .. name)
-                DiscordLogger.log_admin(0, "Whitelist Event", name)
-            else
-                print("Failed to add event to whitelist or already whitelisted: " .. name)
-            end
-        elseif type == "resource" then
-            local success = anti_resource_injection.whitelist_resource(name)
-            if success then
-                print("Added resource to whitelist: " .. name)
-                DiscordLogger.log_admin(0, "Whitelist Resource", name)
-            else
-                print("Failed to add resource to whitelist or already whitelisted: " .. name)
-            end
+        local success = anti_resource_injection.whitelist_resource(name)
+        if success then
+            print("Added resource to whitelist: " .. name)
+            DiscordLogger.log_admin(0, "Whitelist Resource", name)
         else
-            print("Invalid type. Use 'event' or 'resource'")
+            print("Failed to add resource to whitelist or already whitelisted: " .. name)
         end
     end, true)
 
@@ -304,6 +288,8 @@ local function main()
         return
     end
 
+    local version = GetResourceMetadata(GetCurrentResourceName(), "version", 0)
+
     setupErrorHandler()
     print([[^8
     /$$$$$$                                                /$$$$$$
@@ -318,7 +304,7 @@ local function main()
   ^7]])
 
     print("^8╔══════════════════════════════════════════════════════════════════════════╗^7")
-    print("^8║                  ^2SecureServe AntiCheat V1.5.0 Initializing^8               ║^7")
+    print(("^8║                  ^2SecureServe AntiCheat V%s Initializing^8               ║^7"):format(version))
     print("^8╚══════════════════════════════════════════════════════════════════════════╝^7")
 
     print("\n^2╭─── Core Modules ^7")
@@ -445,16 +431,21 @@ local function main()
 
     initialized = true
     print("\n^8╔══════════════════════════════════════════════════════════════════════════╗^7")
-    print("^8║              ^2SecureServe AntiCheat V1.5.0 Loaded Successfully^8            ║^7")
+    print(("^8║              ^2SecureServe AntiCheat V%s Loaded Successfully^8            ║^7"):format(version))
     print("^8║                 ^3All Modules Initialized and Protection Active^8            ║^7")
     print("^8╚══════════════════════════════════════════════════════════════════════════╝^7")
     print("^6⚡ Support: ^3https://discord.gg/z6qGGtbcr4^7")
     print("^6⚡ Type ^3securehelp ^6in server console for commands^7")
 
+    print("\n^3CaesarGuard — Premium FiveM Anti-Cheat^7")
+    print("^7SecureServe-AC provides free, open-source protection. For advanced detections, a web dashboard,")
+    print("^7continuous updates, and dedicated support, we recommend CaesarGuard.")
+    print("^7Website: ^5https://caesarguard.com/^7")
+    print("^7Discord: ^5https://discord.gg/HBcc4bRtrx^7")
 
     DiscordLogger.log_system(
         "AntiCheat Started",
-        "SecureServe AntiCheat V1.5.0 has been successfully initialized.",
+        ("SecureServe AntiCheat V%s has been successfully initialized."):format(version),
         {
             { name = "Server Name",       value = GetConvar("sv_hostname", "Unknown"), inline = true },
             { name = "Resource Name",     value = GetCurrentResourceName(),            inline = true },
@@ -462,28 +453,12 @@ local function main()
         }
     )
 
-    logger.info("SecureServe AntiCheat V1.5.0 initialized successfully")
+    logger.info(("SecureServe AntiCheat V%s initialized successfully"):format(version))
 end
 
 CreateThread(function()
     Wait(4000)
     main()
-end)
-
-exports("get_event_protector_config", function()
-    local settings = SecureServe and SecureServe.EventProtector or {}
-    local mode = settings.Mode == "enforce" and "enforce" or "log"
-
-    return {
-        Enabled = settings.Enabled ~= false,
-        Mode = mode,
-        GraceSeconds = tonumber(settings.GraceSeconds) or 30,
-    }
-end)
-
-exports("is_event_protector_exempt", function(event_name)
-    if auto_config.is_fx_event(event_name) then return true end
-    return config_manager.is_event_whitelisted(event_name)
 end)
 
 exports("module_punish", function(source, reason, webhook, time)
@@ -505,39 +480,13 @@ exports("module_punish", function(source, reason, webhook, time)
         return true
     end
 
-    local event_name, resource_name
-
-    event_name, resource_name = reason:match("Tried triggering a restricted event: ([^%s]+)[%s]?in resource: ([^%s]+)")
-
-    if not event_name then
-        event_name = reason:match("Triggered an event without proper registration: ([^%s]+)")
+    local resource_to_check = reason:match("Created Suspicious Entity %[.+%] at script: ([^%s]+)")
+    if not resource_to_check then
+        resource_to_check = reason:match("Illegal entity created by resource: ([^%s]+)")
     end
-
-    if not event_name then
-        event_name = reason:match("Unauthorized network event: ([^%s]+)")
+    if not resource_to_check then
+        resource_to_check = reason:match("Entity spam detected from resource: ([^%s]+)")
     end
-
-    local entity_resource = reason:match("Created Suspicious Entity %[.+%] at script: ([^%s]+)")
-    if not entity_resource and not resource_name then
-        entity_resource = reason:match("Illegal entity created by resource: ([^%s]+)")
-    end
-    if not entity_resource and not resource_name then
-        entity_resource = reason:match("Entity spam detected from resource: ([^%s]+)")
-    end
-
-    logger.debug("Extracted from ban reason - Event: " .. (event_name or "none") ..
-        ", Resource: " .. (resource_name or "none") ..
-        ", Entity Resource: " .. (entity_resource or "none"))
-
-    if event_name then
-
-        if config_manager.is_event_whitelisted(event_name) then
-            logger.debug("Event " .. event_name .. " is whitelisted in config, ignoring detection")
-            return true
-        end
-    end
-
-    local resource_to_check = resource_name or entity_resource
 
     if resource_to_check then
         resource_to_check = resource_to_check:gsub("%.$", "")
@@ -561,18 +510,6 @@ exports("module_punish", function(source, reason, webhook, time)
 
     end
 
-
-    if event_name and config_manager.get("SafeEvents") then
-        local safe_events = config_manager.get("SafeEvents")
-        if type(safe_events) == "table" then
-            for _, safe_event in ipairs(safe_events) do
-                if safe_event == event_name then
-                    logger.debug("Event " .. event_name .. " is in SafeEvents list, ignoring detection")
-                    return true
-                end
-            end
-        end
-    end
 
     if resource_to_check and config_manager.get("SafeResources") then
         local safe_resources = config_manager.get("SafeResources")

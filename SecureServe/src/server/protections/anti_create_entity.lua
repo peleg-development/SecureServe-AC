@@ -89,8 +89,7 @@ function AntiCreateEntity.initialize()
             screenshot = screenshot
         }
         
-        print("[SecureServe] Incase this is a false ban go to config.lua and in it search SecureServe.Module incase this is an event ban go to Events and then to whitelist and add the event")
-        print("[SecureServe] Incase its an entity ban go to Entity and SecurityWhitelist and add the resource name")
+        print("[SecureServe] For false entity detections, review Config.EntityModule.SecurityWhitelist in config.lua.")
         if not screenshot and SecureServe.Module.Entity.TakeScreenshot then
             TriggerClientCallback({
                 source    = src,

@@ -10,18 +10,12 @@ SecureServe-AC provides free, open-source protection. For more comprehensive sec
 - **Discord:** [Join our community](https://discord.gg/HBcc4bRtrx)
 
 Looking for more than basic protection? Upgrade to [CaesarGuard — Premium FiveM Anti-Cheat](https://caesarguard.com/).
-## 🚀 **Getting Started**
 
-### Step-by-Step Installation
-1. **Encountering Ban Messages:** During the initial setup, you may see the following ban reason:
-   > *"A player has been banned for Trigger Event with an executor (name of the event)"*
-2. **How to Fix It:**
-   - Open the configuration file.
-   - Identify the event name causing the issue.
-   - Add the event name to the **whitelisted events list** in the config. ( you will get a lot of diffrent bans at the begining please do whitelist the events and you will see it workin perfectly)
-3. **Still Have Issues?**
-   - Read our docs: [SecureServe Documentation](https://peleg.gitbook.io/secureserve/)
-   - Join our [Discord](https://discord.gg/STXXenjkbp) and open a ticket for personalized support.
+## SecureServe-AC 1.6.0 Stable
+
+Version 1.6.0 removes the shared module’s network event protection. FiveM resources use their normal event registrations and are responsible for validating client requests on the server.
+
+Follow the [installation and upgrade guide](INSTALL.md) to set up or update SecureServe.
 
 ---
 
@@ -29,7 +23,6 @@ Looking for more than basic protection? Upgrade to [CaesarGuard — Premium Five
 
 ### Advanced Entity Detections
 - **Unauthorized Entity Blocking:** Prevents cheats from spawning illegitimate entities.
-- **Trigger Event Monitoring:** Automatically detects and prevents unauthorized triggers.
 - **Suspicious Resource Scanning:** Identifies and flags unauthorized resources.
 - **Internal Executor Protection:** Detects hidden executor exploits.
 - **Audio Manipulation Defense:** Stops unauthorized sound exploits.
@@ -53,7 +46,7 @@ Looking for more than basic protection? Upgrade to [CaesarGuard — Premium Five
 ## 📥 **Installation Guide**
 
 1. **Set Up Logging Webhooks:** Enable webhook logs for monitoring actions.
-2. **Adjust Whitelisted Events:** Update the config file with events causing false positives.
+2. **Configure Entity Security:** Review entity lockdown, spawn limits, and the resource whitelist in `Config.EntityModule`.
 3. **Explosion Threshold Tuning:** Set minimum and maximum values for explosion detections tailored to your server.
 
 **Sample Ban Export Command:**

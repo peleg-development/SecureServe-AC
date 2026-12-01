@@ -2,7 +2,7 @@ fx_version "cerulean"
 game "gta5"
 
 author "SecureServe.net"
-version "1.5.0"
+version "1.6.0"
 description "SecureServe AntiCheat"
 
 files {
@@ -10,7 +10,6 @@ files {
     "src/panel/ingame/html/index.html",
     "src/panel/ingame/html/styles.css",
     "src/panel/ingame/html/app.js",
-    "secureserve.key",
 }
 
 ui_page "src/panel/ingame/html/index.html"
@@ -101,6 +100,4 @@ lua54 "yes"
 
 server_exports {
     "module_punish",
-    "get_event_protector_config",
-    "is_event_protector_exempt",
 }

@@ -62,34 +62,6 @@ local function build_sanitized_config()
     return payload
 end
 
-local function get_event_whitelist()
-    config.Module = config.Module or {}
-    config.Module.Events = config.Module.Events or {}
-    if type(config.Module.Events.Whitelist) ~= "table" then
-        config.Module.Events.Whitelist = {}
-    end
-
-    local whitelist = config.Module.Events.Whitelist
-
-    for key, value in pairs(whitelist) do
-        if type(key) == "number" and type(value) == "string" then
-            whitelist[value] = true
-        end
-    end
-
-    if type(config.EventWhitelist) == "table" then
-        for key, value in pairs(config.EventWhitelist) do
-            if type(key) == "string" then
-                whitelist[key] = true
-            elseif type(value) == "string" then
-                whitelist[value] = true
-            end
-        end
-    end
-
-    return whitelist
-end
-
 function ConfigManager.initialize()
     if not _G.SecureServe then
         _G.SecureServe = {}
@@ -97,7 +69,6 @@ function ConfigManager.initialize()
     end
 
     config = _G.SecureServe
-    get_event_whitelist()
     ConfigManager.initialize_blacklist_lookups()
 
     sanitized_config_cache = build_sanitized_config()
@@ -128,32 +99,6 @@ end
 
 function ConfigManager.get(key, default)
     return safe_get(config, key, default)
-end
-
-function ConfigManager.is_event_whitelisted(event_name)
-    local whitelist = get_event_whitelist()
-    if whitelist[event_name] then return true end
-    for _, w in pairs(whitelist) do
-        if event_name == w then return true end
-    end
-    return false
-end
-
-function ConfigManager.whitelist_event(event_name)
-    if not event_name then return false end
-    local whitelist = get_event_whitelist()
-    if not ConfigManager.is_event_whitelisted(event_name) then
-        whitelist[event_name] = true
-        if type(config.SafeEvents) == "table" then
-            config.SafeEvents[#config.SafeEvents + 1] = event_name
-        end
-        if _G.SecureServe and type(_G.SecureServe.SafeEvents) == "table" then
-            _G.SecureServe.SafeEvents[#_G.SecureServe.SafeEvents + 1] = event_name
-        end
-        sanitized_config_cache = build_sanitized_config()
-        return true
-    end
-    return false
 end
 
 function ConfigManager.is_entity_resource_whitelisted(resource_name)

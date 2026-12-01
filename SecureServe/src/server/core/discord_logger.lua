@@ -77,7 +77,7 @@ function DiscordLogger.initialize()
             "The SecureServe Anti-Cheat system has been initialized.",
             {
                 {name = "Status", value = "✅ Online", inline = true},
-                {name = "Version", value = "SecureServe v1.0", inline = true}
+                {name = "Version", value = "SecureServe v" .. GetResourceMetadata(GetCurrentResourceName(), "version", 0), inline = true}
             }
         )
     end

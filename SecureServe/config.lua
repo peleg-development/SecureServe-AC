@@ -180,13 +180,6 @@ Config.AutoConfig = {
     Enabled = false,
 }
 
-Config.EventProtector = {
-    Enabled = true,
-    Mode = "log", -- "log" or "enforce"
-    GraceSeconds = 30,
-}
-
-
 -- //[Module: Entity Security]\\ --
 Config.EntityModule = {
     Enabled = false,
@@ -203,19 +196,6 @@ Config.EntityModule = {
         Objects = 20,
         Entities = 40,
     },
-}
-
-
--- //[Whitelist Events]\\ --
--- Prevents false positives when an event is legitimate.
-Config.WhitelistEvents = {
-    "playerJoining",
-    "esx:playerLoaded",
-    "esx:playerDropped",
-    "codem-garage:stored",
-    "codem-garage:openGarage",
-    "codem-garage:storeVehicle",
-
 }
 
 
@@ -594,7 +574,6 @@ SecureServe.IdentifierCheck  = Config.IdentifierCheck
 SecureServe.Debug            = Config.Debug
 SecureServe.MinimumOnlineSecondsBeforeBan = Config.MinimumOnlineSecondsBeforeBan
 SecureServe.AutoConfig = Config.AutoConfig or { Enabled = false }
-SecureServe.EventProtector = Config.EventProtector or { Enabled = true, Mode = "log", GraceSeconds = 30 }
 
 SecureServe.AdminMenu = {
     Webhook   = Config.Webhooks.Admin or "",
@@ -623,9 +602,6 @@ end
 
 SecureServe.Module = {
     ModuleEnabled = Config.EntityModule and Config.EntityModule.Enabled or false,
-    Events = {
-        Whitelist = Config.WhitelistEvents or {},
-    },
     Entity = Config.EntityModule and {
         LockdownMode      = Config.EntityModule.LockdownMode or "inactive",
         TakeScreenshot    = Config.EntityModule.TakeScreenshot,
@@ -639,7 +615,6 @@ SecureServe.Module = {
     Heartbeat = Config.Heartbeat or {},
 }
 
-SecureServe.SafeEvents     = Config.WhitelistEvents or {}
 SecureServe.SafeResources  = Config.SafeResources or {}
 
 SecureServe.Logs = {
